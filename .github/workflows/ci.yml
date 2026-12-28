@@ -136,3 +136,29 @@ jobs:
 
       - name: Fuzz session_id_new (60s)
         run: cargo +nightly fuzz run session_id_new -- -max_total_time=60
+
+  # Aggregate gate: a single check that succeeds only when every other job in
+  # this workflow succeeded or was skipped. Required by the 'require-ci'
+  # repository ruleset, so it must keep the name 'ci-result'.
+  ci-result:
+    name: ci-result
+    if: ${{ always() }}
+    needs:
+      - test
+      - doc_test
+      - bench_test
+      - contract_tests
+      - integration_tests
+      - fuzz_tests
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Fail if any job did not succeed
+        if: >-
+          ${{ contains(needs.*.result, 'failure')
+            || contains(needs.*.result, 'cancelled') }}
+        run: |
+          echo "At least one CI job failed or was cancelled."
+          exit 1
+      - name: Report success
+        run: echo "All CI jobs succeeded or were skipped."
